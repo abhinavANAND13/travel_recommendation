@@ -1,167 +1,167 @@
+// ----------------------------
 // Navigation functionality
+// ----------------------------
+
+const sections = {
+    home: document.querySelector('.home-section'),
+    about: document.querySelector('.about-section'),
+    contact: document.querySelector('.contact-section')
+};
+
+// Ensure Home is visible on first load
+sections.home.classList.remove('hidden');
+
 document.querySelectorAll('.nav-links a').forEach(link => {
-    link.addEventListener('click', function(e) {
+    link.addEventListener('click', function (e) {
         e.preventDefault();
         const target = this.getAttribute('href').substring(1);
-        
+
+        // Hide search results if open
+        clearResults();
+
         // Hide all sections
-        document.querySelectorAll('.home-section, .about-section, .contact-section').forEach(section => {
-            section.classList.add('hidden');
-        });
-        
+        Object.values(sections).forEach(sec => sec.classList.add('hidden'));
+
         // Show target section
-        if (target === 'home') {
-            document.querySelector('.home-section').classList.remove('hidden');
-        } else if (target === 'about') {
-            document.querySelector('.about-section').classList.remove('hidden');
-        } else if (target === 'contact') {
-            document.querySelector('.contact-section').classList.remove('hidden');
+        if (sections[target]) {
+            sections[target].classList.remove('hidden');
         }
-        
+
         // Scroll to top
         window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 });
 
+
+// ----------------------------
 // Search recommendations function
+// ----------------------------
 function searchRecommendations() {
-    const searchInput = document.getElementById('searchInput').value.toLowerCase().trim();
+    const query = document.getElementById('searchInput').value.toLowerCase().trim();
     const resultsSection = document.getElementById('results');
     const resultsContent = document.getElementById('resultsContent');
-    
-    if (!searchInput) {
-        resultsContent.innerHTML = '<p class="error-message">Please enter a valid search query</p>';
+
+    if (!query) {
+        resultsContent.innerHTML = `<p class="error-message">Please enter a valid search query</p>`;
         resultsSection.classList.remove('hidden');
         return;
     }
-    
-    // Fetch data from JSON file
+
     fetch('travel_recommendation_api.json')
-        .then(response => response.json())
+        .then(res => res.json())
         .then(data => {
             let results = [];
-            
-            // Search for beaches
-            if (searchInput.includes('beach') || searchInput.includes('beaches')) {
+
+            // Category matching
+            if (query.includes("beach")) {
                 results = data.beaches || [];
-            }
-            // Search for temples
-            else if (searchInput.includes('temple') || searchInput.includes('temples')) {
+            } else if (query.includes("temple")) {
                 results = data.temples || [];
-            }
-            // Search for countries
-            else if (searchInput.includes('country') || searchInput.includes('countries')) {
-                // Flatten all cities from all countries
+            } else if (query.includes("country") || query.includes("countries")) {
                 if (data.countries) {
-                    data.countries.forEach(country => {
-                        if (country.cities) {
-                            results = results.concat(country.cities);
-                        }
+                    data.countries.forEach(c => {
+                        if (c.cities) results.push(...c.cities);
                     });
                 }
-            }
-            // Search by specific country or city name
-            else {
-                // Search in countries
-                if (data.countries) {
-                    data.countries.forEach(country => {
-                        if (country.name.toLowerCase().includes(searchInput)) {
-                            if (country.cities) {
-                                results = results.concat(country.cities);
-                            }
-                        }
-                    });
-                }
-                
-                // Search in beaches
-                if (data.beaches) {
-                    data.beaches.forEach(beach => {
-                        if (beach.name.toLowerCase().includes(searchInput)) {
-                            results.push(beach);
-                        }
-                    });
-                }
-                
-                // Search in temples
-                if (data.temples) {
-                    data.temples.forEach(temple => {
-                        if (temple.name.toLowerCase().includes(searchInput)) {
-                            results.push(temple);
-                        }
-                    });
-                }
-            }
-            
-            // Display results
-            if (results.length > 0) {
-                displayResults(results);
             } else {
-                resultsContent.innerHTML = '<p class="error-message">No recommendations found for your search.</p>';
-                resultsSection.classList.remove('hidden');
+                // Search in countries and cities
+                if (data.countries) {
+                    data.countries.forEach(country => {
+                        if (country.name.toLowerCase().includes(query)) {
+                            if (country.cities) results.push(...country.cities);
+                        } else if (country.cities) {
+                            country.cities.forEach(city => {
+                                if (city.name.toLowerCase().includes(query)) {
+                                    results.push(city);
+                                }
+                            });
+                        }
+                    });
+                }
+
+                // Search in beaches
+                (data.beaches || []).forEach(b => {
+                    if (b.name.toLowerCase().includes(query)) results.push(b);
+                });
+
+                // Search in temples
+                (data.temples || []).forEach(t => {
+                    if (t.name.toLowerCase().includes(query)) results.push(t);
+                });
             }
+
+            results.length
+                ? displayResults(results)
+                : showNoResults();
         })
-        .catch(error => {
-            console.error('Error fetching data:', error);
-            resultsContent.innerHTML = '<p class="error-message">Error loading recommendations. Please try again.</p>';
+        .catch(err => {
+            console.error("Error:", err);
+            resultsContent.innerHTML = `<p class="error-message">Unable to load recommendations.</p>`;
             resultsSection.classList.remove('hidden');
         });
 }
 
-// Display results function
+function showNoResults() {
+    const resultsSection = document.getElementById('results');
+    const resultsContent = document.getElementById('resultsContent');
+    resultsContent.innerHTML = `<p class="error-message">No recommendations found for your search.</p>`;
+    resultsSection.classList.remove('hidden');
+}
+
+
+// ----------------------------
+// Display results
+// ----------------------------
 function displayResults(results) {
     const resultsSection = document.getElementById('results');
     const resultsContent = document.getElementById('resultsContent');
-    
-    let html = '';
-    
-    results.forEach(item => {
-        html += `
-            <div class="recommendation-card">
-                <img src="${item.imageUrl}" alt="${item.name}">
-                <div class="recommendation-info">
-                    <h3>${item.name}</h3>
-                    <p>${item.description}</p>
-                </div>
+
+    resultsContent.innerHTML = results.map(item => `
+        <div class="recommendation-card">
+            <img src="${item.imageUrl || 'https://via.placeholder.com/200x150'}" alt="${item.name}">
+            <div class="recommendation-info">
+                <h3>${item.name}</h3>
+                <p>${item.description}</p>
             </div>
-        `;
-    });
-    
-    resultsContent.innerHTML = html;
+        </div>
+    `).join('');
+
     resultsSection.classList.remove('hidden');
-    
-    // Scroll to results
     resultsSection.scrollIntoView({ behavior: 'smooth' });
 }
 
-// Clear results function
+
+// ----------------------------
+// Clear results
+// ----------------------------
 function clearResults() {
     document.getElementById('searchInput').value = '';
     document.getElementById('results').classList.add('hidden');
     document.getElementById('resultsContent').innerHTML = '';
 }
 
-// Handle form submission
+
+// ----------------------------
+// Contact form submission
+// ----------------------------
 function handleSubmit(event) {
     event.preventDefault();
-    
-    const name = document.getElementById('name').value;
-    const email = document.getElementById('email').value;
-    const message = document.getElementById('message').value;
-    
-    // Here you would typically send this data to a server
-    console.log('Form submitted:', { name, email, message });
-    
-    alert('Thank you for your message! We will get back to you soon.');
-    
-    // Clear form
-    document.getElementById('name').value = '';
-    document.getElementById('email').value = '';
-    document.getElementById('message').value = '';
+
+    const name = document.getElementById("name").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const message = document.getElementById("message").value.trim();
+
+    console.log("Form submitted:", { name, email, message });
+
+    alert("Thank you for your message! We will get back to you soon.");
+
+    event.target.reset();
 }
 
-// Allow Enter key to trigger search
-document.getElementById('searchInput').addEventListener('keypress', function(e) {
-    if (e.key === 'Enter') {
-        searchRecommendations();
-    }
+
+// ----------------------------
+// Press Enter to search
+// ----------------------------
+document.getElementById('searchInput').addEventListener('keypress', e => {
+    if (e.key === 'Enter') searchRecommendations();
 });
